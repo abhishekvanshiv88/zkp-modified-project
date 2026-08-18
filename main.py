@@ -8,15 +8,15 @@ Scope: Objective 1 (ZKP for local-training correctness) and Objective 3
 measuring/optimising its overhead).
 
 Dataset : TON_IoT Network (train_test_network.csv)
-Model   : MLP with BatchNorm + Dropout (~12,500 params)
+Model   : Lightweight MLP with Dropout (~12,500 params)
 
 Pipeline:
   1. Load & preprocess TON_IoT dataset
   2. Non-IID split across FL clients — simulates heterogeneous IoT devices
   3. Run the FL loop twice, from an identical model initialisation:
        a. Plain FedAvg baseline (no proof generation/verification)
-       b. ZKP-secured FedAvg — each client proves its update is the
-          genuine output of its own local computation (Objective 1)
+         b. ZKP-secured FedAvg — each client proves knowledge of a commitment
+             bound to its exact submitted update (Objective 1)
      Running both against the same data/model init isolates the ZKP's
      effect on model utility (expected: none) from its time overhead
      (Objective 3).
@@ -90,8 +90,8 @@ def run_simulation(use_zkp, shards, input_dim, num_classes, eval_X, eval_y):
     Run one full federated training run (NUM_ROUNDS rounds over
     NUM_CLIENTS clients).
 
-    use_zkp=True  → each client generates a ZKP and the aggregator verifies
-                     it before aggregating (Objective 1 pipeline)
+    use_zkp=True  → each client generates an update-bound proof and the
+                     aggregator verifies it before aggregating
     use_zkp=False → plain FedAvg baseline, no proof machinery at all
 
     Re-seeding torch immediately before model/client construction makes the
@@ -193,9 +193,18 @@ def main():
 
     # ── 4. Benchmark ──
     banner("IoT Overhead Benchmark")
-    bench     = IoTBenchmark()
-    b_results = bench.run(gradient_sizes=[50, 100, 500, 1000, 5000],
-                          simulated_train_ms=50.0)
+    bench = IoTBenchmark()
+    measured_train_ms = float(np.mean([
+        update.train_time_ms
+        for updates in zkp_updates
+        for update in updates
+    ]))
+    print(f"  Measured average local training time: {measured_train_ms:.2f}ms/client")
+    b_results = bench.run(
+        gradient_sizes=[50, 100, 500, 1000, 5000],
+        training_time_ms=measured_train_ms,
+        trials=5,
+    )
 
     # ── Classification Report (ZKP run's best checkpoint) ──
     banner(f"Classification Report — Best Checkpoint, Round {zkp_aggregator.best_round} (ZKP-Secured)")
@@ -221,7 +230,7 @@ def main():
     baseline_final = baseline_aggregator.round_history[baseline_aggregator.best_round - 1]
 
     print(f"  Dataset        : TON_IoT ({SAMPLE_SIZE} samples, {input_dim} features)")
-    print(f"  Model          : MLP-BN ({MLPBN.param_count(input_dim, num_classes):,} params)")
+    print(f"  Model          : Lightweight MLP ({MLPBN.param_count(input_dim, num_classes):,} params)")
     print(f"  Traffic classes: {class_names}")
     print(f"  Rounds         : {NUM_ROUNDS} | Local epochs: {LOCAL_EPOCHS}")
     print(f"  Best round     : Plain FedAvg #{baseline_aggregator.best_round} | "

@@ -11,15 +11,14 @@ Each client:
   3. Computes its update as delta = local_weights_after - global_weights
      before training (the standard FedAvg quantity — this is what actually
      gets aggregated, not a single fresh gradient)
-  4. Generates a ZKP proving that delta is the genuine output of its own
-     local computation (Objective 1)
+  4. Generates an update-bound proof that commits to the exact quantized
+      delta submitted to the aggregator (Objective 1)
   5. Sends (delta + BatchNorm running stats + proof) to the aggregator —
      never raw data
 
-Model: MLP with BatchNorm + Dropout (~12,500 params)
-  - IoT-feasible (fits Raspberry Pi 4)
-  - BatchNorm improves convergence on heterogeneous non-IID data
-  - Dropout prevents overfitting on small local shards
+Model: Lightweight MLP with Dropout (~12,500 params)
+    - IoT-feasible (fits Raspberry Pi 4)
+    - Dropout prevents overfitting on small local shards
 
 Resource accounting (wall-clock time, memory delta) is captured around
 both training and proof generation so per-client overhead can be measured
@@ -44,7 +43,7 @@ from zkp.zkp_engine import ZKPProver, GradientProof
 _BN_BUFFER_SUFFIXES = ("running_mean", "running_var")
 
 
-# ── Lightweight IoT MLP Model (~13,500 params) ─────────────────────────────────
+# ── Lightweight IoT MLP Model (~13,500 params) ────────────────────────────────
 
 class MLPBN(nn.Module):
     """
@@ -188,7 +187,7 @@ class FLClient:
             if k.endswith(_BN_BUFFER_SUFFIXES)
         }
 
-        # ── Generate ZKP (proves delta_vector is genuine — Objective 1) ──
+        # ── Generate update-bound proof (Objective 1) ──
         if generate_proof:
             t_proof       = time.perf_counter()
             proof         = self.prover.generate_proof(delta_vector, self.client_id)

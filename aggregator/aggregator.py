@@ -5,8 +5,8 @@ Federated Learning aggregation server (Objective 1 consumer / Objective 3
 integration point).
 
 Responsibilities:
-  1. Verify each client's ZKP proof of correct local computation
-     (Objective 1) before its update is admitted to aggregation
+  1. Verify each client's proof is bound to the exact submitted update
+      (Objective 1) before its update is admitted to aggregation
   2. Weighted FedAvg on proof-verified updates
   3. Evaluate global model after each round (accuracy, F1, precision, recall)
   4. Track full round history — including per-client verification and
@@ -55,8 +55,8 @@ class RoundResult:
 
 class VerifiedAggregator:
     """
-    FedAvg aggregator that admits a client's update only once its ZKP proof
-    of correct local computation (Objective 1) has been verified, then
+    FedAvg aggregator that admits a client's update only once its update-bound
+    proof (Objective 1) has been verified, then
     evaluates the resulting global model each round.
     """
 
@@ -120,7 +120,9 @@ class VerifiedAggregator:
         if self.verify_proofs:
             print(f"\n  [Aggregator] Round {self.round_num} — verifying {len(client_updates)} client proofs...")
             for update in client_updates:
-                result: VerificationResult = self.verifier.verify(update.proof, update.client_id)
+                result: VerificationResult = self.verifier.verify(
+                    update.proof, update.delta, update.client_id
+                )
                 verification_times[update.client_id] = result.verify_time_ms
 
                 if result.is_valid:

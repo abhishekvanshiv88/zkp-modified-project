@@ -75,13 +75,17 @@ def save_results_csv(round_history, benchmark_results):
         w = csv.writer(f)
         w.writerow([
             "gradient_params", "proof_gen_ms", "verify_ms",
-            "proof_size_bytes", "memory_mb", "overhead_ratio"
+            "proof_gen_std_ms", "verify_std_ms", "proof_size_bytes",
+            "peak_memory_mb", "communication_bytes", "training_time_ms",
+            "overhead_ratio"
         ])
         for b in benchmark_results:
             w.writerow([
                 b.gradient_size, f"{b.proof_gen_time_ms:.2f}",
-                f"{b.verify_time_ms:.2f}", b.proof_size_bytes,
-                f"{b.memory_delta_mb:.4f}", f"{b.overhead_ratio:.3f}",
+                f"{b.verify_time_ms:.2f}", f"{b.proof_gen_std_ms:.2f}",
+                f"{b.verify_std_ms:.2f}", b.proof_size_bytes,
+                f"{b.peak_memory_mb:.4f}", b.communication_bytes,
+                f"{b.training_time_ms:.2f}", f"{b.overhead_ratio:.3f}",
             ])
     print(f"  Saved: {bpath}")
 
