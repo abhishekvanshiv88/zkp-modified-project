@@ -36,7 +36,6 @@ saved_models/
 *.log
 logs/
 runs/
-results/
 outputs/
 
 # ── Environment Variables ─────────────────────────────────────
