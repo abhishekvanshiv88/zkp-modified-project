@@ -169,32 +169,38 @@ def plot_accuracy_curve(round_history):
 # ── Plot 3: ZKP Overhead ──────────────────────────────────────────────────────
 
 def plot_proof_overhead(benchmark_results):
-    sizes     = [b.gradient_size     for b in benchmark_results]
-    proof_ms  = [b.proof_gen_time_ms for b in benchmark_results]
-    verify_ms = [b.verify_time_ms    for b in benchmark_results]
-    overhead  = [b.overhead_ratio    for b in benchmark_results]
+    measurements = sorted(benchmark_results, key=lambda b: b.gradient_size)
+    sizes = [b.gradient_size for b in measurements]
+    proof_ms = [b.proof_gen_time_ms for b in measurements]
+    verify_ms = [b.verify_time_ms for b in measurements]
+    overhead = [b.overhead_ratio for b in measurements]
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
 
-    ax1.plot(sizes, proof_ms,  "o-", color=PALETTE[0], label="Proof Generation")
-    ax1.plot(sizes, verify_ms, "s-", color=PALETTE[1], label="Verification")
-    ax1.set_xlabel("Number of Gradient Parameters")
+    positions = np.arange(len(sizes))
+    ax1.plot(positions, proof_ms, "o-", color=PALETTE[0],
+             linewidth=2, markersize=6, label="Proof Generation")
+    ax1.plot(positions, verify_ms, "s-", color=PALETTE[1],
+             linewidth=2, markersize=6, label="Verification")
+    ax1.set_xticks(positions, [str(size) for size in sizes])
+    ax1.set_xlabel("Number of Model-Update Parameters")
     ax1.set_ylabel("Time (ms)")
-    ax1.set_title("ZKP Computation Time vs Gradient Size")
-    ax1.set_xscale("log")
+    ax1.set_title("ZKP Proof Generation and Verification Time Across Model-Update Sizes",
+                  fontsize=11)
+    ax1.set_ylim(bottom=0)
     ax1.legend()
 
-    ax2.bar([str(s) for s in sizes], overhead,
+    ax2.bar([str(size) for size in sizes], overhead,
             color=PALETTE[2], alpha=0.8, edgecolor="white")
     ax2.axhline(1.0, color="red", linestyle="--", alpha=0.7, label="1× baseline")
-    ax2.set_xlabel("Number of Gradient Parameters")
+    ax2.set_xlabel("Number of Model-Update Parameters")
     ax2.set_ylabel("Overhead Ratio")
-    ax2.set_title("ZKP Overhead Ratio vs Gradient Size")
+    ax2.set_title("ZKP Overhead Ratio vs Model-Update Size", fontsize=11)
     ax2.legend()
 
     plt.suptitle("ZKP Computational Overhead — IoT Benchmark",
                  fontsize=13, fontweight="bold")
-    plt.tight_layout()
+    plt.tight_layout(rect=(0, 0, 1, 0.94))
     _save("proof_overhead.png")
 
 
@@ -378,6 +384,6 @@ def generate_all_plots(round_history, benchmark_results,
 
 def _save(filename: str):
     path = os.path.join(RESULTS_DIR, filename)
-    plt.savefig(path, bbox_inches="tight")
+    plt.savefig(path, dpi=300, bbox_inches="tight")
     plt.close()
     print(f"  Saved: {path}")
