@@ -13,7 +13,12 @@ import time
 from dataclasses import dataclass
 
 import numpy as np
-from py_ecc.bn128 import G1, add, curve_order, multiply
+from ecdsa import SECP256k1
+from ecdsa.ellipticcurve import PointJacobi
+
+curve = SECP256k1
+G1 = curve.generator
+curve_order = curve.order
 
 
 GRAD_SCALE = 10_000
@@ -26,14 +31,11 @@ def _hash_to_scalar(data: bytes) -> int:
 
 def _get_H():
     h_scalar = _hash_to_scalar(b"ZKP_FL_GENERATOR_H_V2")
-    return multiply(G1, h_scalar)
+    return h_scalar * G1
 
 
-def pedersen_commit(value: int, randomness: int) -> tuple:
-    return add(
-        multiply(G1, value % curve_order),
-        multiply(_get_H(), randomness % curve_order),
-    )
+def pedersen_commit(value: int, randomness: int) -> PointJacobi:
+    return (value % curve_order) * G1 + (randomness % curve_order) * _get_H()
 
 
 def _quantize(update: np.ndarray) -> np.ndarray:
@@ -46,13 +48,13 @@ def _digest(quantized: np.ndarray) -> bytes:
     return hashlib.sha256(quantized.tobytes()).digest()
 
 
-def _point_bytes(point: tuple) -> bytes:
-    return repr(point).encode("ascii")
+def _point_bytes(point: PointJacobi) -> bytes:
+    return point.to_bytes()
 
 
 @dataclass
 class GradientProof:
-    commitment: tuple
+    commitment: PointJacobi
     update_digest: bytes
     num_params: int
     challenge: int
@@ -82,10 +84,7 @@ class ZKPProver:
         commitment = pedersen_commit(message, blinding)
         nonce_digest = secrets.randbelow(curve_order)
         nonce_blinding = secrets.randbelow(curve_order)
-        transcript = add(
-            multiply(G1, nonce_digest),
-            multiply(_get_H(), nonce_blinding),
-        )
+        transcript = (nonce_digest % curve_order) * G1 + (nonce_blinding % curve_order) * _get_H()
         challenge = _hash_to_scalar(
             _point_bytes(commitment)
             + _point_bytes(transcript)
@@ -128,12 +127,10 @@ class ZKPVerifier:
         if update_digest != proof.update_digest or len(quantized) != proof.num_params:
             return reject("Update digest mismatch - proof is not bound to submitted update")
 
-        transcript = add(
-            add(
-                multiply(G1, proof.response_digest),
-                multiply(_get_H(), proof.response_blinding),
-            ),
-            multiply(proof.commitment, (-proof.challenge) % curve_order),
+        transcript = (
+            (proof.response_digest % curve_order) * G1 
+            + (proof.response_blinding % curve_order) * _get_H() 
+            + ((-proof.challenge) % curve_order) * proof.commitment
         )
         expected_challenge = _hash_to_scalar(
             _point_bytes(proof.commitment)

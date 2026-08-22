@@ -301,9 +301,9 @@ def plot_loss_comparison(baseline_history, zkp_history):
     rounds = [r.round_num for r in zkp_history]
     fig, ax = plt.subplots(figsize=(8, 5))
     ax.plot(rounds, [r.global_loss_estimate for r in baseline_history],
-            "o--", color=PALETTE[3], linewidth=2, label="Plain FedAvg (no ZKP)")
+            "o-", color=PALETTE[3], linewidth=4, markersize=8, alpha=0.5, label="Plain FedAvg (no ZKP)")
     ax.plot(rounds, [r.global_loss_estimate for r in zkp_history],
-            "o-", color=PALETTE[0], linewidth=2, label="ZKP-Secured FedAvg")
+            "x--", color=PALETTE[0], linewidth=2, markersize=6, label="ZKP-Secured FedAvg")
     ax.set_xlabel("Federated Learning Round")
     ax.set_ylabel("Cross-Entropy Loss")
     ax.set_title("Training Loss — Plain FedAvg vs ZKP-Secured FedAvg\n"
@@ -320,9 +320,9 @@ def plot_accuracy_comparison(baseline_history, zkp_history):
     rounds = [r.round_num for r in zkp_history]
     fig, ax = plt.subplots(figsize=(8, 5))
     ax.plot(rounds, [r.accuracy for r in baseline_history],
-            "s--", color=PALETTE[3], linewidth=2, label="Plain FedAvg (no ZKP)")
+            "s-", color=PALETTE[3], linewidth=4, markersize=8, alpha=0.5, label="Plain FedAvg (no ZKP)")
     ax.plot(rounds, [r.accuracy for r in zkp_history],
-            "s-", color=PALETTE[1], linewidth=2, label="ZKP-Secured FedAvg")
+            "x--", color=PALETTE[1], linewidth=2, markersize=6, label="ZKP-Secured FedAvg")
     ax.set_ylim(0, 1.05)
     ax.set_xlabel("Federated Learning Round")
     ax.set_ylabel("Global Model Accuracy")
@@ -349,10 +349,9 @@ def plot_overhead_comparison(baseline_history, zkp_history):
            color=PALETTE[0], alpha=0.85, edgecolor="white")
     ax.set_xlabel("Federated Learning Round")
     ax.set_ylabel("Server-Side Round Time (ms)")
-    ax.set_title("Per-Round Server Overhead — Plain FedAvg vs ZKP-Secured FedAvg\n"
-                 "(gap = proof verification cost, Objective 3)")
+    ax.set_title("Per round server-side processing time : plain fedavg vs zkp secured fedavg")
     ax.set_xticks(x)
-    ax.set_xticklabels([f"R{r}" for r in rounds])
+    ax.set_xticklabels([f"R{r}" for r in rounds], rotation=45, ha="right")
     ax.legend()
     plt.tight_layout()
     _save("overhead_comparison.png")
